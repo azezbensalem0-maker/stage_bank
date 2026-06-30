@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inscription — STB Bank</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏦</div>
+      <div class="auth-logo-text">STB <span>Bank</span></div>
+    </div>
+
+    <div class="auth-title">Créer un compte</div>
+    <div class="auth-subtitle">Rejoignez STB Bank en quelques secondes</div>
+
+    <div id="alert-zone"></div>
+
+    <form action="../api/register.php" method="POST">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nom</label>
+          <input type="text" name="nom" placeholder="Ben Ali" required />
+        </div>
+        <div class="form-group">
+          <label>Prénom</label>
+          <input type="text" name="prenom" placeholder="Ahmed" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Adresse email</label>
+        <input type="email" name="email" placeholder="votre@email.com" required />
+      </div>
+      <div class="form-group">
+        <label>Mot de passe</label>
+        <input type="password" name="password" placeholder="Minimum 6 caractères" required minlength="6" />
+      </div>
+      <button type="submit" class="btn btn-primary">Créer mon compte</button>
+    </form>
+
+    <div class="auth-link">
+      Déjà un compte ? <a href="login.html">Se connecter</a>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const zone = document.getElementById('alert-zone');
+    if (params.get('error') === 'email_exists') {
+      zone.innerHTML = '<div class="alert alert-error">❌ Cet email est déjà utilisé.</div>';
+    }
+  </script>
+</body>
+</html>

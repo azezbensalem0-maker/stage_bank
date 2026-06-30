@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virement — STB Bank</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-top-bar"></div>
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">🏦</div>
+      <div class="sidebar-logo-text">STB <span>Bank</span></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-user-name" id="sidebar-name">Mon compte</div>
+      <div class="sidebar-user-role">Client particulier</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Navigation</div>
+      <a href="dashboard.html" class="nav-link">
+        <span class="nav-icon">🏠</span> Tableau de bord
+      </a>
+      <a href="transaction.html" class="nav-link">
+        <span class="nav-icon">💳</span> Transaction
+      </a>
+      <a href="virement.html" class="nav-link active">
+        <span class="nav-icon">↗️</span> Virement
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="logout-btn" onclick="window.location='../api/logout.php'">
+        <span>🚪</span> Se déconnecter
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="page-header">
+      <div class="page-title">Virement</div>
+      <div class="page-subtitle">Transférez de l'argent vers un autre compte STB Bank</div>
+    </div>
+
+    <div class="form-page">
+      <div id="alert-zone"></div>
+
+      <div class="form-card">
+        <div class="card-title">↗️ Nouveau virement</div>
+
+        <form id="virement-form">
+
+          <div class="form-group">
+            <label>Compte source</label>
+            <select name="compte_source_id" id="compte_select" required>
+              <option value="">Chargement...</option>
+            </select>
+          </div>
+
+          <div id="solde-info" style="display:none; margin-bottom:18px;">
+            <div class="alert alert-info">
+              💰 Solde disponible : <strong id="solde-display">—</strong> TND
+            </div>
+          </div>
+
+          <div class="form-divider"></div>
+
+          <div class="form-group">
+            <label>Numéro de compte destination</label>
+            <input
+              type="text"
+              name="numero_destination"
+              id="numero_destination"
+              placeholder="Ex: STB0000002"
+              required
+            />
+            <div style="font-size:12px; color:var(--muted); margin-top:5px;">
+              Demandez le numéro de compte STB à votre destinataire.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Montant (TND)</label>
+            <input type="number" name="montant" step="0.001" min="0.001" placeholder="0.000" required />
+          </div>
+
+          <div class="form-group">
+            <label>Motif <span style="color:var(--muted); font-weight:400">(optionnel)</span></label>
+            <input type="text" name="description" placeholder="Ex: Partage loyer, Remboursement..." />
+          </div>
+
+          <div class="form-divider"></div>
+
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            Effectuer le virement
+          </button>
+        </form>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <a href="dashboard.html" class="quick-action-btn">← Retour au tableau de bord</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const alertZone = document.getElementById('alert-zone');
+    const compteSelect = document.getElementById('compte_select');
+    const soldeInfo = document.getElementById('solde-info');
+    const soldeDisplay = document.getElementById('solde-display');
+
+    function showAlert(msg, type = 'error') {
+      const icon = type === 'error' ? '❌' : '✅';
+      alertZone.innerHTML = `<div class="alert alert-${type}">${icon} ${msg}</div>`;
+      window.scrollTo(0, 0);
+    }
+
+    // Load client name
+    fetch('../api/dashboard.php')
+      .then(r => r.json())
+      .then(d => {
+        if (d.client) {
+          document.getElementById('sidebar-name').textContent =
+            `${d.client.prenom} ${d.client.nom}`;
+        }
+      });
+
+    // Load comptes
+    fetch('../api/get_comptes.php')
+      .then(res => res.json())
+      .then(comptes => {
+        if (comptes.length === 0) {
+          compteSelect.innerHTML = '<option value="">Aucun compte disponible</option>';
+        } else {
+          compteSelect.innerHTML = comptes.map(c =>
+            `<option value="${c.id}" data-solde="${c.solde}">
+              ${c.numero_compte} — ${parseFloat(c.solde).toFixed(3)} TND
+            </option>`
+          ).join('');
+          updateSolde();
+        }
+      });
+
+    function updateSolde() {
+      const opt = compteSelect.options[compteSelect.selectedIndex];
+      if (opt && opt.dataset.solde !== undefined) {
+        soldeDisplay.textContent = parseFloat(opt.dataset.solde).toFixed(3);
+        soldeInfo.style.display = 'block';
+      }
+    }
+
+    compteSelect.addEventListener('change', updateSolde);
+
+    // Submit
+    document.getElementById('virement-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      btn.textContent = 'Traitement...';
+      btn.disabled = true;
+
+      const formData = new FormData(e.target);
+
+      try {
+        const res = await fetch('../api/virement.php', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showAlert('Virement effectué avec succès !', 'success');
+          setTimeout(() => window.location = 'dashboard.html?success=1', 1500);
+        } else {
+          showAlert(data.message || 'Une erreur est survenue.');
+          btn.textContent = 'Effectuer le virement';
+          btn.disabled = false;
+        }
+      } catch {
+        showAlert('Erreur de connexion au serveur.');
+        btn.textContent = 'Effectuer le virement';
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

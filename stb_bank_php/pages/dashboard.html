@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard — STB Bank</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+  </head>
+  <body class="app-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-top-bar"></div>
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon">🏦</div>
+        <div class="sidebar-logo-text">STB <span>Bank</span></div>
+      </div>
+      <div class="sidebar-user">
+        <div class="sidebar-user-name" id="sidebar-name">Chargement...</div>
+        <div class="sidebar-user-role">Client particulier</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-label">Navigation</div>
+        <a href="dashboard.html" class="nav-link active">
+          <span class="nav-icon">🏠</span> Tableau de bord
+        </a>
+        <a href="transaction.html" class="nav-link">
+          <span class="nav-icon">💳</span> Transaction
+        </a>
+        <a href="virement.html" class="nav-link">
+          <span class="nav-icon">↗️</span> Virement
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <button
+          class="logout-btn"
+          onclick="window.location='../api/logout.php'"
+        >
+          <span>🚪</span> Se déconnecter
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main-content">
+      <div class="page-header">
+        <div class="page-title">Tableau de bord</div>
+        <div class="page-subtitle" id="welcome-msg">
+          Bon retour parmi nous !
+        </div>
+      </div>
+
+      <!-- Alert zone -->
+      <div id="alert-zone"></div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon navy">💰</div>
+          <div>
+            <div class="stat-value" id="total-solde">—</div>
+            <div class="stat-label">Solde total (TND)</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon gold">🏦</div>
+          <div>
+            <div class="stat-value" id="nb-comptes">—</div>
+            <div class="stat-label">Comptes actifs</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green">📈</div>
+          <div>
+            <div class="stat-value" id="nb-transactions">—</div>
+            <div class="stat-label">Transactions récentes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="quick-actions">
+        <a href="transaction.html" class="quick-action-btn primary">
+          <span>💳</span> Nouvelle transaction
+        </a>
+        <a href="virement.html" class="quick-action-btn">
+          <span>↗️</span> Faire un virement
+        </a>
+      </div>
+
+      <!-- Comptes -->
+      <div class="card" style="margin-bottom: 24px">
+        <div class="card-title">🏦 Mes comptes</div>
+        <div id="comptes-container">
+          <div class="loading">
+            <div class="spinner"></div>
+            Chargement des comptes...
+          </div>
+        </div>
+      </div>
+
+      <!-- Masrouf -->
+      <div class="card masrouf-card" style="margin-bottom: 24px">
+        <div class="card-title">🧮 Masrouf — Suivi des dépenses</div>
+
+        <div class="masrouf-total">
+          <div class="masrouf-total-label">Total Masrouf</div>
+          <div class="masrouf-total-value" id="masrouf-total">0.000 TND</div>
+        </div>
+
+        <form id="masrouf-form" class="masrouf-form">
+          <input
+            type="number"
+            id="masrouf-montant"
+            step="0.001"
+            min="0.001"
+            placeholder="Montant"
+            required
+          />
+          <input
+            type="text"
+            id="masrouf-desc"
+            placeholder="Description (optionnel)"
+          />
+          <div class="masrouf-actions">
+            <button type="submit" data-type="minus" class="btn-masrouf minus">
+              ➖ Dépense
+            </button>
+            <button type="submit" data-type="plus" class="btn-masrouf plus">
+              ➕ Ajouter
+            </button>
+          </div>
+        </form>
+
+        <div id="masrouf-list" class="masrouf-list">
+          <div class="loading">
+            <div class="spinner"></div>
+            Chargement...
+          </div>
+        </div>
+      </div>
+
+      <!-- Transactions récentes -->
+      <div class="card">
+        <div class="card-title">🕐 Transactions récentes</div>
+        <div id="transactions-container">
+          <div class="loading">
+            <div class="spinner"></div>
+            Chargement...
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // Check URL params
+      const params = new URLSearchParams(window.location.search);
+      const alertZone = document.getElementById("alert-zone");
+      if (params.get("success") === "1") {
+        alertZone.innerHTML =
+          '<div class="alert alert-success">✅ Opération effectuée avec succès.</div>';
+        setTimeout(() => (alertZone.innerHTML = ""), 4000);
+      }
+
+      let masroufCompteId = null;
+
+      fetch("../api/dashboard.php")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.error) {
+            window.location = "login.html";
+            return;
+          }
+
+          const { client, comptes, transactions } = data;
+
+          // Sidebar + welcome
+          document.getElementById(
+            "sidebar-name"
+          ).textContent = `${client.prenom} ${client.nom}`;
+          document.getElementById(
+            "welcome-msg"
+          ).textContent = `Bonjour ${client.prenom}, voici un aperçu de vos finances.`;
+
+          // Stats
+          const totalSolde = comptes.reduce(
+            (s, c) => s + parseFloat(c.solde),
+            0
+          );
+          document.getElementById("total-solde").textContent =
+            totalSolde.toFixed(3);
+          document.getElementById("nb-comptes").textContent = comptes.length;
+          document.getElementById("nb-transactions").textContent =
+            transactions.length;
+
+          // Comptes
+          const comptesDiv = document.getElementById("comptes-container");
+          if (comptes.length === 0) {
+            comptesDiv.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon">🏦</div>
+              <p>Aucun compte disponible.</p>
+            </div>`;
+          } else {
+            comptesDiv.innerHTML =
+              `<div class="comptes-grid">` +
+              comptes
+                .map(
+                  (c) => `
+              <div class="compte-card">
+                <div class="compte-type">${c.type_compte}</div>
+                <div class="compte-statut">${c.statut || "actif"}</div>
+                <div class="compte-numero">${c.numero_compte}</div>
+                <div class="compte-solde-label">Solde disponible</div>
+                <div class="compte-solde">${parseFloat(c.solde).toFixed(
+                  3
+                )}<span>TND</span></div>
+              </div>
+            `
+                )
+                .join("") +
+              `</div>`;
+          }
+
+          // Transactions
+          const txDiv = document.getElementById("transactions-container");
+          if (transactions.length === 0) {
+            txDiv.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon">📭</div>
+              <p>Aucune transaction pour le moment.</p>
+            </div>`;
+          } else {
+            const compteIds = comptes.map((c) => c.id);
+            txDiv.innerHTML = `
+            <table class="transactions-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Montant</th>
+                  <th>Description</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${transactions
+                  .map((t) => {
+                    const isIncoming =
+                      compteIds.includes(parseInt(t.compte_destination)) &&
+                      t.type_transaction === "virement" &&
+                      !compteIds.includes(parseInt(t.compte_source));
+                    const sign =
+                      t.type_transaction === "depot" || isIncoming ? "+" : "-";
+                    const amountClass = sign === "+" ? "positive" : "negative";
+                    const date = new Date(
+                      t.date_transaction
+                    ).toLocaleDateString("fr-FR", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    });
+                    return `
+                    <tr>
+                      <td><span class="tx-badge ${t.type_transaction}">${
+                      t.type_transaction
+                    }</span></td>
+                      <td><span class="tx-amount ${amountClass}">${sign}${parseFloat(
+                      t.montant
+                    ).toFixed(3)} TND</span></td>
+                      <td>${t.description || "—"}</td>
+                      <td><span class="tx-date">${date}</span></td>
+                    </tr>`;
+                  })
+                  .join("")}
+              </tbody>
+            </table>`;
+          }
+
+          // Init masrouf using the first account
+          if (comptes.length > 0) {
+            masroufCompteId = comptes[0].id;
+            loadMasrouf();
+          } else {
+            document.getElementById("masrouf-list").innerHTML =
+              '<div class="empty-state"><p>Aucun compte disponible.</p></div>';
+          }
+        })
+        .catch(() => {
+          window.location = "login.html";
+        });
+
+      function loadMasrouf() {
+        fetch("../api/get_masrouf.php?compte_id=" + masroufCompteId)
+          .then((r) => r.json())
+          .then((data) => {
+            if (data.error) return;
+            document.getElementById("masrouf-total").textContent =
+              data.total.toFixed(3) + " TND";
+
+            const list = document.getElementById("masrouf-list");
+            if (data.entries.length === 0) {
+              list.innerHTML =
+                '<div class="empty-state"><p>Aucune dépense enregistrée.</p></div>';
+              return;
+            }
+            list.innerHTML = data.entries
+              .map((e) => {
+                const sign = e.type_op === "plus" ? "+" : "-";
+                const date = new Date(e.date_ajout).toLocaleDateString(
+                  "fr-FR",
+                  { day: "2-digit", month: "short" }
+                );
+                return `
+              <div class="masrouf-item">
+                <div>
+                  <div class="masrouf-item-desc">${
+                    e.description ||
+                    (e.type_op === "plus" ? "Ajout" : "Dépense")
+                  }</div>
+                  <div class="masrouf-item-date">${date}</div>
+                </div>
+                <div style="display:flex; align-items:center;">
+                  <span class="masrouf-item-amount ${
+                    e.type_op
+                  }">${sign}${parseFloat(e.montant).toFixed(3)}</span>
+                  <button class="masrouf-item-delete" onclick="deleteMasrouf(${
+                    e.id
+                  })">✕</button>
+                </div>
+              </div>`;
+              })
+              .join("");
+          });
+      }
+
+      function deleteMasrouf(id) {
+        const fd = new FormData();
+        fd.append("action", "delete");
+        fd.append("id", id);
+        fd.append("compte_id", masroufCompteId);
+        fetch("../api/masrouf.php", { method: "POST", body: fd }).then(() =>
+          loadMasrouf()
+        );
+      }
+
+      document
+        .getElementById("masrouf-form")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+          const type = e.submitter.dataset.type;
+          const montant = document.getElementById("masrouf-montant").value;
+          const desc = document.getElementById("masrouf-desc").value;
+          if (!montant || montant <= 0) return;
+
+          const fd = new FormData();
+          fd.append("action", "add");
+          fd.append("compte_id", masroufCompteId);
+          fd.append("montant", montant);
+          fd.append("type_op", type);
+          fd.append("description", desc);
+
+          fetch("../api/masrouf.php", { method: "POST", body: fd })
+            .then((r) => r.json())
+            .then((res) => {
+              if (res.success) {
+                document.getElementById("masrouf-montant").value = "";
+                document.getElementById("masrouf-desc").value = "";
+                loadMasrouf();
+              }
+            });
+        });
+    </script>
+  </body>
+</html>

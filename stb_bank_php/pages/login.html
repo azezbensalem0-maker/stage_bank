@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connexion — STB Bank</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏦</div>
+      <div class="auth-logo-text">STB <span>Bank</span></div>
+    </div>
+
+    <div class="auth-title">Connexion</div>
+    <div class="auth-subtitle">Accédez à votre espace bancaire personnel</div>
+
+    <div id="alert-zone"></div>
+
+    <form action="../api/login.php" method="POST">
+      <div class="form-group">
+        <label>Adresse email</label>
+        <input type="email" name="email" placeholder="votre@email.com" required autofocus />
+      </div>
+      <div class="form-group">
+        <label>Mot de passe</label>
+        <input type="password" name="password" placeholder="••••••••" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Se connecter</button>
+    </form>
+
+    <div class="auth-link">
+      Pas encore de compte ? <a href="register.html">Créer un compte</a>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const zone = document.getElementById('alert-zone');
+    if (params.get('error') === '1') {
+      zone.innerHTML = '<div class="alert alert-error">❌ Email ou mot de passe incorrect.</div>';
+    }
+    if (params.get('success') === '1') {
+      zone.innerHTML = '<div class="alert alert-success">✅ Compte créé ! Vous pouvez vous connecter.</div>';
+    }
+  </script>
+</body>
+</html>
